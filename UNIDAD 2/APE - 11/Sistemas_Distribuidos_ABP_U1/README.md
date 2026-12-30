@@ -1,3 +1,4 @@
+Autora: Isabel Morocho
 # Sistemas Distribuidos - ABP U1
 Plataforma de reservas de vuelos basada en microservicios.
 
