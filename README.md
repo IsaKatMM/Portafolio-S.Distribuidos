@@ -11,7 +11,7 @@
 
 ## Descripción
 
-Este repositorio recopila las **Actividades Práctico-Experimentales (APE)** de la **Unidad 2** de Sistemas Distribuidos, abarcando el análisis teórico y la implementación práctica de algoritmos de sincronización, relojes físicos y lógicos, exclusión mutua distribuida, elección de coordinador y tolerancia a fallas bizantinas.
+Este repositorio recopila las **Actividades Práctico-Experimentales (APE)** de la materia de Sistemas Distribuidos, abarcando el análisis teórico y la implementación práctica de algoritmos de sincronización, relojes físicos y lógicos, exclusión mutua distribuida, elección de coordinador y tolerancia a fallas bizantinas.
 
 ---
 
