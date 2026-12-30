@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>APE 08 — Sincronización de Relojes</title>
+<style>
+  :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --text: #f1f5f9; --muted: #94a3b8; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 18px; }
+  .nodos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+  .nodo { background: var(--card); border: 1px solid #334155; border-radius: 10px; padding: 12px; text-align: center; }
+  .nodo h3 { margin: 0; color: var(--accent); font-size: 1rem; }
+  .nodo .ip { color: var(--muted); font-size: .78rem; margin: 2px 0 6px; }
+  .nodo .hora { font-family: monospace; font-size: 1.05rem; font-weight: bold; }
+  .nodo .extra { font-size: .78rem; color: var(--ok); margin-top: 6px; min-height: 18px; font-family: monospace; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { background: var(--card); color: var(--text); border: 1px solid #334155; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  .panel { display: none; background: var(--card); border-radius: 10px; padding: 16px; border: 1px solid #334155; margin-bottom: 16px; }
+  .panel.active { display: block; }
+  .btn { background: var(--accent); color: #0f172a; border: none; padding: 9px 14px; border-radius: 7px; font-weight: 700; cursor: pointer; margin-right: 8px; }
+  .btn.warn { background: var(--warn); }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .badge { display: inline-block; padding: 5px 10px; border-radius: 6px; font-size: .85rem; font-weight: 700; margin-top: 10px; }
+  .badge.ok { background: #14532d; color: #86efac; }
+  .badge.info { background: #1e3a8a; color: #93c5fd; }
+  pre { background: #020617; color: #cbd5e1; padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 240px; font-size: .82rem; border: 1px solid #334155; }
+  .eventos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .ev { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font-family: monospace; font-size: .78rem; }
+  .ev.env { border-color: var(--accent); color: var(--accent); }
+  .ev.rec { border-color: var(--ok); color: #86efac; }
+</style>
+</head>
+<body>
+  <h1>APE 08 — Sincronización de Relojes en Sistemas Distribuidos</h1>
+  <div class="sub">Panel web conectado por SSH a tus 5 MVs Alpine Linux (<code>pc1</code>–<code>pc5</code>) · UNL</div>
+
+  <div class="nodos" id="nodos"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="verTab('cristian', this)">Fase 2: Cristian</button>
+    <button class="tab" onclick="verTab('berkeley', this)">Fase 3: Berkeley</button>
+    <button class="tab" onclick="verTab('lamport', this)">Fase 4: Lamport</button>
+    <button class="tab" onclick="verTab('vectores', this)">Fase 5: Vectores</button>
+    <button class="tab" onclick="actualizarEstado()">↻ Actualizar Horas</button>
+  </div>
+
+  <!-- CRISTIAN -->
+  <div class="panel active" id="p-cristian">
+    <p>Modelo Cliente–Servidor (UDP 5000). <b>pc1</b> es el servidor de tiempo; <b>pc2–pc5</b> calculan RTT y Delay = RTT/2.</p>
+    <button class="btn warn" onclick="accion('/api/cristian/desincronizar', 'cristian')">1. Desincronizar (-5 min)</button>
+    <button class="btn" onclick="accion('/api/cristian/ejecutar', 'cristian')">2. Ejecutar Cristian</button>
+    <div id="res-cristian"></div>
+  </div>
+
+  <!-- BERKELEY -->
+  <div class="panel" id="p-berkeley">
+    <p>Modelo Maestro–Esclavo (UDP 5001). Todos tienen horas distintas; <b>pc1</b> promedia y difunde los offsets.</p>
+    <button class="btn warn" onclick="accion('/api/berkeley/desincronizar', 'berkeley')">1. Asignar horas erradas</button>
+    <button class="btn" onclick="accion('/api/berkeley/ejecutar', 'berkeley')">2. Ejecutar Berkeley</button>
+    <div id="res-berkeley"></div>
+  </div>
+
+  <!-- LAMPORT -->
+  <div class="panel" id="p-lamport">
+    <p>Relojes lógicos peer-to-peer (UDP 5002). Cada nodo envía 3 mensajes a destinos distintos.</p>
+    <button class="btn" onclick="accion('/api/lamport/ejecutar', 'lamport')">Ejecutar Chat de Lamport</button>
+    <div class="eventos" id="res-lamport"></div>
+  </div>
+
+  <!-- VECTORES -->
+  <div class="panel" id="p-vectores">
+    <p>Vectores de tiempo de 5 posiciones (UDP 5003). Prueba de concurrencia: <b>pc2→pc3</b> y <b>pc1→pc3</b>.</p>
+    <button class="btn" onclick="accion('/api/vectores/ejecutar', 'vectores')">Ejecutar Prueba Concurrente</button>
+    <div id="res-vectores"></div>
+  </div>
+
+  <h3>Consola de salida (MVs)</h3>
+  <pre id="consola">Presiona un botón para ejecutar el algoritmo en tus MVs...</pre>
+
+<script>
+const lista = ["pc1","pc2","pc3","pc4","pc5"];
+
+function pintarNodos(data, extras={}) {
+  const c = document.getElementById("nodos");
+  c.innerHTML = lista.map(n => {
+    const info = data[n] || {ip:"-", hora:"--:--:--", online:false};
+    const dot = info.online ? "🟢" : "🔴";
+    return `<div class="nodo">
+      <h3>${dot} ${n}</h3>
+      <div class="ip">${info.ip}</div>
+      <div class="hora">${info.hora}</div>
+      <div class="extra">${extras[n] || ""}</div>
+    </div>`;
+  }).join("");
+}
+
+let ultimoEstado = {};
+async function actualizarEstado(extras={}) {
+  const r = await fetch("/api/estado");
+  ultimoEstado = await r.json();
+  pintarNodos(ultimoEstado, extras);
+}
+
+function verTab(id, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("p-" + id).classList.add("active");
+  btn.classList.add("active");
+}
+
+async function accion(url, tipo) {
+  const con = document.getElementById("consola");
+  con.textContent = "Ejecutando en las MVs... espera unos segundos...";
+  document.querySelectorAll(".btn").forEach(b => b.disabled = true);
+  try {
+    const r = await fetch(url, {method: "POST"});
+    const d = await r.json();
+    con.textContent = d.log || JSON.stringify(d, null, 2);
+    const extras = {};
+
+    if (tipo === "cristian" && d.resultados) {
+      Object.entries(d.resultados).forEach(([n, v]) => {
+        extras[n] = `RTT ${v.rtt}ms · Dif ${v.dif}ms`;
+      });
+      document.getElementById("res-cristian").innerHTML =
+        `<div class="badge ok">Sincronización completada</div>`;
+    }
+    if (tipo === "berkeley" && d.ajustes) {
+      Object.entries(d.ajustes).forEach(([n, v]) => {
+        extras[n] = `Ajuste ${v.ajuste}s`;
+      });
+      document.getElementById("res-berkeley").innerHTML =
+        `<div class="badge info">Promedio global: ${d.promedio} s</div>`;
+    }
+    if (tipo === "lamport" && d.eventos) {
+      Object.entries(d.finales).forEach(([n, L]) => extras[n] = `L_final = ${L}`);
+      document.getElementById("res-lamport").innerHTML =
+        d.eventos.map(e => `<div class="ev ${e.tipo==='ENVIA'?'env':'rec'}">L=${String(e.L).padStart(2,'0')} · ${e.nodo} ${e.tipo} ${e.id}</div>`).join("");
+    }
+    if (tipo === "vectores" && d.finales) {
+      Object.entries(d.finales).forEach(([n, v]) => extras[n] = `V=${JSON.stringify(v)}`);
+      document.getElementById("res-vectores").innerHTML =
+        `<div class="badge ok">${d.concurrentes ? "EVENTOS CONCURRENTES (pc2→pc3 ∥ pc1→pc3)" : "Relación causal"}</div>`;
+    }
+    await actualizarEstado(extras);
+  } catch (err) {
+    con.textContent = "Error: " + err;
+  } finally {
+    document.querySelectorAll(".btn").forEach(b => b.disabled = false);
+  }
+}
+
+actualizarEstado();
+</script>
+</body>
+</html>

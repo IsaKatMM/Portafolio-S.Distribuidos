@@ -1,0 +1,3 @@
+pc3 RECIBE pc2->pc3 de pc2 | V_rec=[0, 1, 0, 0, 0] | antes=[0, 0, 0, 0, 0] -> ahora=[0, 1, 1, 0, 0]
+pc3 RECIBE pc1->pc3 de pc1 | V_rec=[1, 0, 0, 0, 0] | antes=[0, 1, 1, 0, 0] -> ahora=[1, 1, 2, 0, 0]
+FINAL pc3: V=[1, 1, 2, 0, 0]

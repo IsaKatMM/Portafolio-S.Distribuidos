@@ -1,0 +1,6 @@
+L=02 pc4 RECIBE pc5-m1 de pc5 (recibido=1, tenia=0)
+L=03 pc4 ENVIA  pc4-m1 a pc5
+L=04 pc4 ENVIA  pc4-m2 a pc1
+L=05 pc4 ENVIA  pc4-m3 a pc2
+L=13 pc4 RECIBE pc1-m3 de pc1 (recibido=12, tenia=5)
+FINAL pc4: L=13
