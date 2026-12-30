@@ -1,0 +1,22 @@
+name: consenso4
+services:
+  nodo1:
+    image: consenso-nodo
+    container_name: nodo1
+    environment: { NODO_ID: "1", TOTAL_NODOS: "4", HOST_PATTERN: "nodo%d" }
+    ports: ["9001:9001"]
+  nodo2:
+    image: consenso-nodo
+    container_name: nodo2
+    environment: { NODO_ID: "2", TOTAL_NODOS: "4", HOST_PATTERN: "nodo%d" }
+    ports: ["9002:9002"]
+  nodo3:
+    image: consenso-nodo
+    container_name: nodo3
+    environment: { NODO_ID: "3", TOTAL_NODOS: "4", HOST_PATTERN: "nodo%d" }
+    ports: ["9003:9003"]
+  nodo4:
+    image: consenso-nodo
+    container_name: nodo4
+    environment: { NODO_ID: "4", TOTAL_NODOS: "4", HOST_PATTERN: "nodo%d" }
+    ports: ["9004:9004"]

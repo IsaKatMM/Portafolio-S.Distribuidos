@@ -1,0 +1,38 @@
+name: consenso
+services:
+  nodo1:
+    build: ./servicios/consenso
+    image: consenso-nodo
+    container_name: nodo1
+    environment: { NODO_ID: "1", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9001:9001"]
+  nodo2:
+    image: consenso-nodo
+    container_name: nodo2
+    environment: { NODO_ID: "2", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9002:9002"]
+  nodo3:
+    image: consenso-nodo
+    container_name: nodo3
+    environment: { NODO_ID: "3", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9003:9003"]
+  nodo4:
+    image: consenso-nodo
+    container_name: nodo4
+    environment: { NODO_ID: "4", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9004:9004"]
+  nodo5:
+    image: consenso-nodo
+    container_name: nodo5
+    environment: { NODO_ID: "5", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9005:9005"]
+  nodo6:
+    image: consenso-nodo
+    container_name: nodo6
+    environment: { NODO_ID: "6", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9006:9006"]
+  nodo7:
+    image: consenso-nodo
+    container_name: nodo7
+    environment: { NODO_ID: "7", TOTAL_NODOS: "7", HOST_PATTERN: "nodo%d" }
+    ports: ["9007:9007"]

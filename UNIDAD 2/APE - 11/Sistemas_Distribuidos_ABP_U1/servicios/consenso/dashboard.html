@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel de consenso BFT</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#d9dde3;--ok:#1a7f4b;--okbg:#d9f2e3;--no:#b42318;--nobg:#fde4e1;--acc:#2d5bd0;--warn:#b54708}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2127;--tx:#e8eaed;--mut:#9aa3af;--bd:#333a44;--ok:#5fd39a;--okbg:#17382b;--no:#ff8f85;--nobg:#432220;--acc:#7da2ff;--warn:#f5a85a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1100px;padding:16px;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mut);margin-bottom:14px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.node{border:1px solid var(--bd);border-radius:8px;padding:10px}
+.node.coord{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.node.down{opacity:.5}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--no);margin-right:6px}
+.node:not(.down) .dot{background:var(--ok)}
+.node .row{margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--mut);font-size:12px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;padding:4px 10px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+button.SI{color:var(--ok);border-color:var(--ok)}button.NO{color:var(--no);border-color:var(--no)}
+button.byz{color:var(--warn);border-color:var(--warn);font-weight:600}
+input{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;padding:4px 8px;width:110px}
+input.n{width:60px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+table{border-collapse:collapse;margin-top:10px;width:100%}
+th,td{border:1px solid var(--bd);padding:4px 8px;text-align:center}
+th{color:var(--mut);font-weight:600}th.inc{color:var(--no);background:var(--nobg)}
+td.SI{background:var(--okbg);color:var(--ok)}td.NO{background:var(--nobg);color:var(--no)}
+td.APROBADA{color:var(--ok)}td.RECHAZADA{color:var(--no)}td.diff{outline:2px solid var(--warn);outline-offset:-2px}
+.banner{padding:8px 12px;border-radius:8px;font-weight:700;display:inline-block}
+.banner.ok{background:var(--okbg);color:var(--ok)}.banner.no{background:var(--nobg);color:var(--no)}
+.bad{color:var(--no)}.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+svg text{fill:var(--mut);font-size:10px}
+</style></head><body>
+<h1>Panel de consenso tolerante a fallas bizantinas</h1>
+<div class="sub">Práctica 11 · Sistemas Distribuidos · <span id="coord">Buscando nodos…</span></div>
+
+<section><h2>1. Nodos</h2>
+<div class="bar" style="margin-bottom:10px">Nodos: <input class="n" id="nn" type="number" min="4" max="7" value="7">
+<button onclick="cambiarN()">Aplicar</button><button onclick="reset()">Restablecer votos (SI) y honestos</button>
+<span class="mut">Voto = lo que vota el nodo · Bizantino = responde SI a unos y NO a otros</span></div>
+<div class="grid" id="nodes"></div></section>
+
+<section><h2>2. Ronda de consenso: «Aprobar Transacción»</h2>
+<div class="bar">Transacción: <input id="tx" value="TX-001"><button class="p" id="go" onclick="ejecutar()">Ejecutar ronda</button><span id="msg" class="mut"></span></div>
+<div id="res" class="scroll"></div></section>
+
+<section><h2>3. Historial de rondas</h2>
+<div class="mut">Votos SI resueltos por ronda (línea punteada = umbral de aprobación, más de N/2)</div>
+<div id="hchart"></div><div class="scroll" id="htab"></div></section>
+
+<section><h2>4. Comparación con 0 a 4 nodos bizantinos</h2>
+<div class="bar">Rondas por caso: <input class="n" id="rr" type="number" min="1" max="20" value="5">
+<button class="p" id="cmp" onclick="comparar()">Ejecutar comparación</button><span id="cmsg" class="mut"></span></div>
+<div id="cchart"></div><div class="scroll" id="ctab"></div></section>
+
+<script>
+const $=s=>document.querySelector(s);
+const ORDEN=[3,5,2,1,6];
+let N=7, st={}, hist=[], cnt=1;
+const ids=()=>[...Array(N)].map((_,k)=>k+1);
+
+async function call(i,p,ms=8000){
+  const c=new AbortController(), t=setTimeout(()=>c.abort(),ms);
+  try{ const r=await fetch(`http://localhost:900${i}${p}`,{signal:c.signal}); const x=await r.text();
+       try{return JSON.parse(x)}catch(e){return x} }
+  catch(e){return null} finally{clearTimeout(t)}
+}
+function init(){ st={}; ids().forEach(i=>st[i]={alive:false,coord:0,voto:'SI',biz:false}); draw(); }
+function draw(){
+  $('#nodes').innerHTML=ids().map(i=>{const s=st[i];
+    return `<div class="node ${s.alive?'':'down'} ${s.coord&&s.coord==i&&s.alive?'coord':''}">
+    <b><span class="dot"></span>Nodo ${i}</b>${s.alive&&s.coord==i?' 👑':''}
+    <div class="row">Voto <button class="${s.voto}" onclick="setVoto(${i})">${s.voto}</button></div>
+    <div class="row">Bizantino <button class="${s.biz?'byz':''}" onclick="setBiz(${i})">${s.biz?'SÍ':'no'}</button></div></div>`}).join('');
+}
+async function poll(){
+  await Promise.all(ids().map(async i=>{const r=await call(i,'/estado',1500);
+    st[i].alive=!!r&&typeof r==='object'; st[i].coord=st[i].alive?r.coordinador:0;}));
+  const v=ids().filter(i=>st[i].alive&&st[i].coord).map(i=>st[i].coord), vivos=ids().filter(i=>st[i].alive).length;
+  const m={}; v.forEach(c=>m[c]=(m[c]||0)+1);
+  const top=Object.keys(m).sort((a,b)=>m[b]-m[a])[0];
+  $('#coord').innerHTML= !vivos?'<span class="bad">Sin respuesta de los nodos: ¿están levantados y reconstruidos con CORS?</span>'
+    : `Coordinador (Bully): <b>nodo ${top||'?'}</b> · nodos activos: ${vivos}/${N}`;
+  draw();
+}
+async function setVoto(i){ st[i].voto=st[i].voto=='SI'?'NO':'SI'; draw(); await call(i,'/voto?set='+st[i].voto); }
+async function setBiz(i){ st[i].biz=!st[i].biz; draw(); await call(i,'/bizantino?set='+st[i].biz); }
+async function reset(){
+  await Promise.all(ids().map(async i=>{st[i].voto='SI';st[i].biz=false;
+    await call(i,'/voto?set=SI'); await call(i,'/bizantino?set=false');}));
+  draw();
+}
+function cambiarN(){ N=Math.max(4,Math.min(7,+$('#nn').value||7)); hist=[]; init(); $('#res').innerHTML=''; drawHist(); poll(); }
+
+async function bft(tx){
+  const a=ids().find(i=>st[i].alive); if(!a) return null;
+  return await call(a,'/bft?tx='+encodeURIComponent(tx),15000);
+}
+async function ejecutar(){
+  const tx=$('#tx').value.trim()||'TX-'+cnt; $('#go').disabled=true; $('#msg').textContent='Consultando…';
+  const r=await bft(tx); $('#go').disabled=false; $('#msg').textContent='';
+  show(r);
+  if(r&&!r.error){ hist.push({tx:r.tx,si:Object.values(r.resueltos).filter(v=>v=='SI').length,dec:r.decision,
+      des:r.nodosEnDesacuerdo,inc:r.inconsistencias.length,f:ids().filter(i=>st[i].biz).length}); drawHist();
+    cnt++; $('#tx').value='TX-'+String(cnt).padStart(3,'0'); }
+}
+function show(r){
+  if(!r||r.error){ $('#res').innerHTML=`<p class="bad">${r&&r.error?r.error:'Sin respuesta del coordinador'}</p>`; return; }
+  const inc=new Set(r.inconsistencias.map(x=>x.emisor)), I=ids();
+  let h=`<p><span class="banner ${r.decision=='APROBADA'?'ok':'no'}">${r.tx}: ${r.decision}</span>
+   &nbsp; Coordinador: nodo ${r.coordinador} · SI resueltos: ${Object.values(r.resueltos).filter(v=>v=='SI').length}/${N}
+   · Emisores inconsistentes: ${inc.size?[...inc].join(', '):'ninguno'}
+   · Nodos en desacuerdo: <b class="${r.nodosEnDesacuerdo?'bad':''}">${r.nodosEnDesacuerdo?'SÍ':'no'}</b></p>
+   <div class="mut">Cada fila es lo que recibió ese nodo de cada emisor (columnas). Columna roja = el emisor envió votos contradictorios.</div>
+   <table><tr><th>Recibe ↓ / Emisor →</th>${I.map(e=>`<th class="${inc.has(e)?'inc':''}">${e}</th>`).join('')}<th>Decisión local</th></tr>`;
+  I.forEach(rc=>{ const d=r.decisionesLocales[rc];
+    h+=`<tr><th>Nodo ${rc}</th>${I.map(e=>{const v=(r.vistas[rc]||{})[e]||'—';return `<td class="${v}">${v}</td>`}).join('')}
+    <td class="${d} ${d!=r.decision?'diff':''}">${d}</td></tr>`; });
+  h+=`<tr><th>Resuelto (mayoría)</th>${I.map(e=>`<td class="${r.resueltos[e]}"><b>${r.resueltos[e]}</b></td>`).join('')}<td class="${r.decision}"><b>${r.decision}</b></td></tr></table>`;
+  $('#res').innerHTML=h;
+}
+function chart(el,items,max,thr,thrLabel){
+  const W=600,H=170,b=26,bw=Math.min(40,(W-50)/Math.max(items.length,1)-6),y=v=>H-b-(v/max)*(H-b-12);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">`;
+  for(let v=0;v<=max;v+=Math.max(1,Math.round(max/5)))s+=`<text x="2" y="${y(v)+3}">${v}</text><line x1="26" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--bd)"/>`;
+  items.forEach((it,k)=>{const x=34+k*(bw+6);
+    s+=`<rect x="${x}" y="${y(it.v)}" width="${bw}" height="${H-b-y(it.v)}" rx="3" fill="${it.ok?'var(--ok)':'var(--no)'}"/>
+        <text x="${x+bw/2}" y="${y(it.v)-3}" text-anchor="middle">${it.v}</text>
+        <text x="${x+bw/2}" y="${H-12}" text-anchor="middle">${it.l}</text>`;});
+  if(thr!=null)s+=`<line x1="26" x2="${W}" y1="${y(thr)}" y2="${y(thr)}" stroke="var(--warn)" stroke-dasharray="5 4"/><text x="${W-4}" y="${y(thr)-4}" text-anchor="end">${thrLabel}</text>`;
+  $(el).innerHTML=s+'</svg>';
+}
+function drawHist(){
+  const h=hist.slice(-15);
+  if(!h.length){ $('#hchart').innerHTML='';$('#htab').innerHTML='<p class="mut">Aún no hay rondas.</p>'; return; }
+  chart('#hchart',h.map(x=>({v:x.si,l:x.tx.slice(-4),ok:x.dec=='APROBADA'})),N,N/2,'umbral >'+N/2);
+  $('#htab').innerHTML='<table><tr><th>Tx</th><th>Bizantinos</th><th>SI resueltos</th><th>Emisores inconsistentes</th><th>Nodos en desacuerdo</th><th>Decisión</th></tr>'
+   +h.map(x=>`<tr><td>${x.tx}</td><td>${x.f}</td><td>${x.si}/${N}</td><td>${x.inc}</td><td>${x.des?'SÍ':'no'}</td><td class="${x.dec}">${x.dec}</td></tr>`).join('')+'</table>';
+}
+async function comparar(){
+  const R=+$('#rr').value||5, order=ORDEN.filter(b=>b<N), rows=[]; $('#cmp').disabled=true;
+  for(let f=0;f<=Math.min(4,order.length);f++){
+    await reset();
+    for(let k=0;k<f;k++){ st[order[k]].biz=true; await call(order[k],'/bizantino?set=true'); }
+    draw(); let apr=0,des=0,inc=0,min=99;
+    for(let r=1;r<=R;r++){
+      $('#cmsg').textContent=`f=${f}, ronda ${r}/${R}…`;
+      const x=await bft(`C${f}-${r}-${Date.now()%10000}`); if(!x||x.error) continue;
+      if(x.decision=='APROBADA')apr++; if(x.nodosEnDesacuerdo)des++; inc+=x.inconsistencias.length;
+      min=Math.min(min,Object.values(x.resueltos).filter(v=>v=='SI').length);
+    }
+    rows.push({f,apr,des,min,inc:(inc/R).toFixed(1),cumple:N>=3*f+1,R});
+  }
+  await reset(); $('#cmp').disabled=false; $('#cmsg').textContent='';
+  chart('#cchart',rows.map(x=>({v:x.apr,l:'f='+x.f,ok:x.apr==x.R})),R,null);
+  $('#ctab').innerHTML=`<table><tr><th>f</th><th>N ≥ 3f+1</th><th>Aprobadas</th><th>Con desacuerdo</th><th>SI mínimo</th><th>Emisores inconsistentes (prom.)</th></tr>`
+   +rows.map(x=>`<tr><td>${x.f}</td><td class="${x.cumple?'APROBADA':'RECHAZADA'}">${x.cumple?'SÍ':'NO'} (${N} ${x.cumple?'≥':'<'} ${3*x.f+1})</td>
+   <td>${x.apr}/${x.R}</td><td>${x.des}/${x.R}</td><td>${x.min}</td><td>${x.inc}</td></tr>`).join('')+'</table>';
+}
+init(); drawHist(); poll().then(reset); setInterval(poll,2500);
+</script></body></html>
