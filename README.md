@@ -1,4 +1,4 @@
-# Portafolio - Sistemas Distribuidos (Unidad 2)
+# Portafolio - Sistemas Distribuidos
 
 **Universidad Nacional de Loja (UNL)** 
 **Facultad:** FEIRNNR - Carrera de Computación 
