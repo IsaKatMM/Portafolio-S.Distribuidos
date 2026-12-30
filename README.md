@@ -18,9 +18,17 @@ Este repositorio recopila las **Actividades Práctico-Experimentales (APE)** de 
 ## Estructura del Repositorio
 
 ```text
+UNIDAD 1/
+├── APE - 01/   
+├── APE - 02/   
+├── APE - 03/   
+├── APE - 04/   
+├── APE - 05/  
+├── APE - 06/   
+
 UNIDAD 2/
 ├── APE - 07/   # Análisis Comparativo de Algoritmos de Sincronización
-├── APE - 08/   # Sincronización de Relojes (En progreso: Fases 1-3 completas)
+├── APE - 08/   # Sincronización de Relojes 
 ├── APE - 09/   # Implementación de Algoritmos de Exclusión Mutua
 ├── APE - 10/   # Algoritmo de Elección de Coordinador (Bully)
 ├── APE - 11/   # Tolerancia a Fallas Bizantinas (BFT)
@@ -34,7 +42,7 @@ UNIDAD 2/
 | Práctica | Título | Tecnologías | Estado |
 | :--- | :--- | :--- | :---: |
 | **APE - 07** | Análisis Comparativo de Algoritmos de Sincronización | Investigación teórica | Completado |
-| **APE - 08** | Sincronización de Relojes: Cristian, Berkeley, Lamport y Vectores de Tiempo | VirtualBox, Alpine Linux, Python 3, Wireshark | En progreso |
+| **APE - 08** | Sincronización de Relojes: Cristian, Berkeley, Lamport y Vectores de Tiempo | VirtualBox, Alpine Linux, Python 3, Wireshark | Completado|
 | **APE - 09** | Implementación de Algoritmos de Exclusión Mutua | Python 3 (`multiprocessing`, `Queue`) | Completado |
 | **APE - 10** | Algoritmo de Elección de Coordinador (Bully Algorithm) | Java (OpenJDK) | Completado |
 | **APE - 11** | Tolerancia a Fallas Bizantinas (BFT) | Java, Docker, Docker Compose, Bash, Web | Completado |
@@ -45,7 +53,7 @@ UNIDAD 2/
 
 ### APE - 07: Análisis Comparativo de Algoritmos de Sincronización
 * **Resumen:** Investigación teórica sobre concurrencia, exclusión mutua, sección crítica, espera activa y *deadlock*. Comparación entre algoritmos clásicos (**Peterson** y **Dekker**), mecanismos modernos (**semáforos**, **monitores**, **mutex** y **spinlocks**) y algoritmos distribuidos (**Lamport** y **Ricart-Agrawala**).
-* **Ejecución:** Esta práctica es únicamente documental/teórica (no requiere ejecución de código). Consulta el informe PDF dentro de la carpeta `APE - 07/`.
+* **Ejecución:** Esta práctica es únicamente documental/teórica (no requiere ejecución de código)
 
 ---
 
